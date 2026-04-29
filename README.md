@@ -5,7 +5,7 @@
 **A slim LLM CLI for your terminal.**<br>
 Ask questions, debug errors with session context, and redact secrets — all from a single shell script.
 
-[![Version](https://img.shields.io/badge/version-0.7.0-blue?style=flat-square)](https://github.com/lazyville/qsh/releases/latest)
+[![Version](https://img.shields.io/badge/version-0.8.0-blue?style=flat-square)](https://github.com/lazyville/qsh/releases/latest)
 [![Shell](https://img.shields.io/badge/shell-bash-4EAA25?style=flat-square&logo=gnubash&logoColor=white)](#install)
 [![Providers](https://img.shields.io/badge/providers-openai%20%7C%20anthropic%20%7C%20azure%20%7C%20nova-orange?style=flat-square)](#providers)
 
