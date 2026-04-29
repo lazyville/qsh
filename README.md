@@ -5,7 +5,7 @@
 **A slim LLM CLI for your terminal.**<br>
 Ask questions, debug errors with session context, and redact secrets — all from a single shell script.
 
-[![Version](https://img.shields.io/badge/version-0.6.0-blue?style=flat-square)](https://github.com/lazyville/qsh/releases/latest)
+[![Version](https://img.shields.io/badge/version-0.7.0-blue?style=flat-square)](https://github.com/lazyville/qsh/releases/latest)
 [![Shell](https://img.shields.io/badge/shell-bash-4EAA25?style=flat-square&logo=gnubash&logoColor=white)](#install)
 [![Providers](https://img.shields.io/badge/providers-openai%20%7C%20anthropic%20%7C%20azure%20%7C%20nova-orange?style=flat-square)](#providers)
 
@@ -35,6 +35,7 @@ The hook logs commands (skipping vim, fzf, claude, etc.) and provides `q-stop` /
 
 ```
 q <prompt>                     one-shot question
+q code <prompt>                code-only output (no explanation, no markdown fences)
 q debug [question]             ask with recent terminal output as context
 q wtf                          shortcut: "what went wrong and how do I fix it?"
 q log                          preview what context would be sent (dry run)
@@ -100,6 +101,11 @@ Azure extras: `Q_AZURE_BASE`, `Q_AZURE_DEPLOY`, `Q_AZURE_API_VER`
 q "explain this regex: ^[a-z]+$"
 
 q wtf   # after a command fails
+
+q code "minimal openai client in python"
+q code "sql query to find duplicate emails in a users table"
+
+Q_SYSTEM='you are a security auditor. review for vulnerabilities only, no other commentary' q "$(cat app.py)"
 
 Q_PROVIDER=anthropic Q_MODEL=claude-opus-4-6 q "refactor this"
 

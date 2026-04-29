@@ -6,7 +6,7 @@
 set -o pipefail  # catch piped command failures; no -e (we use die() for explicit error handling)
 
 # ─── config ────────────────────────────────────────────────────────────────────
-VERSION="0.7.0"
+VERSION="0.8.0"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/q"
 CONFIG_FILE="$CONFIG_DIR/config.sh"
 IGNORE_FILE="$CONFIG_DIR/qignore"
@@ -93,6 +93,7 @@ ${BOLD}q${RESET} v$VERSION — slim LLM CLI
 
 ${BOLD}USAGE${RESET}
   q <prompt>                  one-shot prompt
+  q code <prompt>             code-only output (no explanation, no markdown fences)
   q debug [question]          inject terminal session context + ask
   q wtf                       alias: q debug "what went wrong and how do i fix it?"
   q log                       show what context would be sent (dry run)
@@ -130,6 +131,10 @@ ${BOLD}AZURE ONLY${RESET}
 ${BOLD}EXAMPLES${RESET}
   q "explain this regex: ^[a-z]+$"
   q wtf
+  q code "minimal openai client in python"
+  q code "sql query to find duplicate emails in a users table"
+
+  Q_SYSTEM='you are a security auditor. review for vulnerabilities only, no other commentary' q "$(cat app.py)"
 
   Q_PROVIDER=nova Q_MODEL=amazon.nova-pro-v1:0 q "why is this failing?"
 
@@ -402,6 +407,11 @@ call_llm() {
 }
 
 # ─── subcommands ───────────────────────────────────────────────────────────────
+cmd_code() {
+  [[ -z "$*" ]] && die "usage: q code <prompt>"
+  Q_SYSTEM='output only raw code. no explanation, no markdown fences, no prose.' call_llm "$*"
+}
+
 cmd_debug() {
   local question="${1:-What went wrong and how do I fix it?}"
   local context; context=$(get_context)
@@ -476,6 +486,7 @@ _q() {
   local state
   local -a subcommands
   subcommands=(
+    'code:code-only output, no explanation or markdown'
     'debug:inject terminal context and ask a question'
     'wtf:ask what went wrong and how to fix it'
     'log:show what context would be sent (dry run)'
@@ -526,7 +537,7 @@ _q_completion() {
   cur="${COMP_WORDS[COMP_CWORD]}"
   prev="${COMP_WORDS[COMP_CWORD-1]}"
 
-  local subcommands="debug wtf log clear config install-hook ignore completions -h --help -v --version"
+  local subcommands="code debug wtf log clear config install-hook ignore completions -h --help -v --version"
 
   case "$prev" in
     ignore)
@@ -551,8 +562,10 @@ BASH
       cat <<'FISH'
 # ── q fish completions — save to ~/.config/fish/completions/q.fish
 # or run: q completions fish | source
-set -l subcommands debug wtf log clear config install-hook ignore completions
+set -l subcommands code debug wtf log clear config install-hook ignore completions
 
+complete -c q -f -n "not __fish_seen_subcommand_from $subcommands" \
+  -a "code"         -d "Code-only output, no explanation or markdown"
 complete -c q -f -n "not __fish_seen_subcommand_from $subcommands" \
   -a "debug"        -d "Inject terminal context and ask a question"
 complete -c q -f -n "not __fish_seen_subcommand_from $subcommands" \
@@ -648,6 +661,7 @@ main() {
     stop)           warn "use the shell alias 'q-stop' instead — 'q stop' runs in a subprocess and can't affect your shell" ;;
     start)          warn "use the shell alias 'q-start' instead — 'q start' runs in a subprocess and can't affect your shell" ;;
     # everything below makes an LLM call — needs jq
+    code)           ensure_jq; shift; cmd_code "$*" ;;
     debug)          ensure_jq; shift; cmd_debug "$*" ;;
     wtf)            ensure_jq; cmd_debug "What went wrong? Be specific about the error and give me the exact fix." ;;
     *)              ensure_jq; call_llm "$*" ;;
