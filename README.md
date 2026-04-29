@@ -1,6 +1,17 @@
+<div align="center">
+
 # q
 
-A slim LLM CLI for your terminal. Ask questions, debug errors with session context, and redact secrets — all from a single shell script.
+**A slim LLM CLI for your terminal.**<br>
+Ask questions, debug errors with session context, and redact secrets — all from a single shell script.
+
+[![Version](https://img.shields.io/badge/version-0.6.0-blue?style=flat-square)](https://github.com/lazyville/qsh/releases/latest)
+[![Shell](https://img.shields.io/badge/shell-bash-4EAA25?style=flat-square&logo=gnubash&logoColor=white)](#install)
+[![Providers](https://img.shields.io/badge/providers-openai%20%7C%20anthropic%20%7C%20azure%20%7C%20nova-orange?style=flat-square)](#providers)
+
+</div>
+
+---
 
 **Deps:** `curl` (always present), `jq` (auto-installed if missing)
 
@@ -23,15 +34,36 @@ The hook logs commands (skipping vim, fzf, claude, etc.) and provides `q-stop` /
 ## Usage
 
 ```
-q <prompt>                  one-shot question
-q debug [question]          ask with recent terminal output as context
-q wtf                       shortcut: "what went wrong and how do I fix it?"
-q log                       preview what context would be sent (dry run)
-q clear                     wipe the session log
-q config                    show active config
-q ignore                    list redaction patterns
-q ignore add <PATTERN>      redact a word/var from context (e.g. API_KEY)
-q ignore remove <PATTERN>   remove a pattern
+q <prompt>                     one-shot question
+q debug [question]             ask with recent terminal output as context
+q wtf                          shortcut: "what went wrong and how do I fix it?"
+q log                          preview what context would be sent (dry run)
+q clear                        wipe the session log
+q-stop                         pause logging (shell alias — preserves TTY for vim/claude/fzf)
+q-start                        resume logging (shell alias)
+q config                       show active config
+q install-hook                 print shell hook to add to your rc file
+q completions [bash|zsh|fish]  print shell completion script
+q ignore                       list redaction patterns
+q ignore add <PATTERN>         redact a word/var from context (e.g. API_KEY)
+q ignore remove <PATTERN>      remove a pattern
+```
+
+> **Note:** `q-stop` and `q-start` are shell aliases, not subcommands. They must run in your current shell to take effect — using `q stop` / `q start` won't work.
+
+## Shell Completions
+
+Enable tab completion for subcommands:
+
+```sh
+# zsh — add to ~/.zshrc
+eval "$(q completions zsh)"
+
+# bash — add to ~/.bashrc
+eval "$(q completions bash)"
+
+# fish — run once
+q completions fish > ~/.config/fish/completions/q.fish
 ```
 
 ## Providers

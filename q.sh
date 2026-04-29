@@ -6,7 +6,7 @@
 set -o pipefail  # catch piped command failures; no -e (we use die() for explicit error handling)
 
 # ─── config ────────────────────────────────────────────────────────────────────
-VERSION="0.6.0"
+VERSION="0.7.0"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/q"
 CONFIG_FILE="$CONFIG_DIR/config.sh"
 IGNORE_FILE="$CONFIG_DIR/qignore"
@@ -100,6 +100,7 @@ ${BOLD}USAGE${RESET}
   q-stop                      pause logging (shell alias — preserves TTY for vim/claude/fzf)
   q-start                     resume logging (shell alias)
   q config                    show active config
+  q completions [bash|zsh|fish]  print shell completion script
   q install-hook              print shell hook to add to your rc file
   q ignore                    show qignore patterns
   q ignore add <pattern>      add a redaction pattern (e.g. API_KEY, SECRET)
@@ -462,6 +463,133 @@ cmd_config() {
   fi
 }
 
+cmd_completions() {
+  local shell="${1:-}"
+  [[ -z "$shell" ]] && shell="$(basename "${SHELL:-bash}")"
+
+  case "$shell" in
+    zsh)
+      cat <<'ZSH'
+# ── q zsh completions — add to ~/.zshrc ─────────────────────────────
+# eval "$(q completions zsh)"
+_q() {
+  local state
+  local -a subcommands
+  subcommands=(
+    'debug:inject terminal context and ask a question'
+    'wtf:ask what went wrong and how to fix it'
+    'log:show what context would be sent (dry run)'
+    'clear:wipe current session log'
+    'config:show active config'
+    'install-hook:print shell hook to add to your rc file'
+    'ignore:manage redaction patterns'
+    '-h:show help'
+    '--help:show help'
+    '-v:show version'
+    '--version:show version'
+  )
+
+  _arguments \
+    '1: :->subcommand' \
+    '*: :->args'
+
+  case $state in
+    subcommand)
+      _describe 'subcommand' subcommands
+      ;;
+    args)
+      case $words[2] in
+        ignore)
+          local -a ignore_cmds
+          ignore_cmds=(
+            'list:list current redaction patterns'
+            'add:add a redaction pattern'
+            'remove:remove a redaction pattern'
+            'rm:remove a redaction pattern'
+          )
+          _describe 'ignore subcommand' ignore_cmds
+          ;;
+      esac
+      ;;
+  esac
+}
+compdef _q q
+# ── q zsh completions ended ─────────────────────────────
+ZSH
+      ;;
+    bash)
+      cat <<'BASH'
+# ── q bash completions — add to ~/.bashrc ─────────────────────────────
+# eval "$(q completions bash)"
+_q_completion() {
+  local cur prev
+  cur="${COMP_WORDS[COMP_CWORD]}"
+  prev="${COMP_WORDS[COMP_CWORD-1]}"
+
+  local subcommands="debug wtf log clear config install-hook ignore completions -h --help -v --version"
+
+  case "$prev" in
+    ignore)
+      COMPREPLY=($(compgen -W "list add remove rm" -- "$cur"))
+      return
+      ;;
+    completions)
+      COMPREPLY=($(compgen -W "bash zsh" -- "$cur"))
+      return
+      ;;
+  esac
+
+  if [[ "${COMP_CWORD}" -eq 1 ]]; then
+    COMPREPLY=($(compgen -W "$subcommands" -- "$cur"))
+  fi
+}
+complete -F _q_completion q
+# ── q bash completions ended ─────────────────────────────
+BASH
+      ;;
+    fish)
+      cat <<'FISH'
+# ── q fish completions — save to ~/.config/fish/completions/q.fish
+# or run: q completions fish | source
+set -l subcommands debug wtf log clear config install-hook ignore completions
+
+complete -c q -f -n "not __fish_seen_subcommand_from $subcommands" \
+  -a "debug"        -d "Inject terminal context and ask a question"
+complete -c q -f -n "not __fish_seen_subcommand_from $subcommands" \
+  -a "wtf"          -d "Ask what went wrong and how to fix it"
+complete -c q -f -n "not __fish_seen_subcommand_from $subcommands" \
+  -a "log"          -d "Show what context would be sent (dry run)"
+complete -c q -f -n "not __fish_seen_subcommand_from $subcommands" \
+  -a "clear"        -d "Wipe current session log"
+complete -c q -f -n "not __fish_seen_subcommand_from $subcommands" \
+  -a "config"       -d "Show active config"
+complete -c q -f -n "not __fish_seen_subcommand_from $subcommands" \
+  -a "install-hook" -d "Print shell hook to add to your rc file"
+complete -c q -f -n "not __fish_seen_subcommand_from $subcommands" \
+  -a "ignore"       -d "Manage redaction patterns"
+complete -c q -f -n "not __fish_seen_subcommand_from $subcommands" \
+  -a "completions"  -d "Print shell completion script"
+
+complete -c q -f -n "__fish_seen_subcommand_from ignore" \
+  -a "list"   -d "List current redaction patterns"
+complete -c q -f -n "__fish_seen_subcommand_from ignore" \
+  -a "add"    -d "Add a redaction pattern"
+complete -c q -f -n "__fish_seen_subcommand_from ignore" \
+  -a "remove" -d "Remove a redaction pattern"
+complete -c q -f -n "__fish_seen_subcommand_from ignore" \
+  -a "rm"     -d "Remove a redaction pattern"
+
+complete -c q -f -n "__fish_seen_subcommand_from completions" \
+  -a "bash zsh fish"
+# ── q fish completions ended ─────────────────────────────
+FISH
+      ;;
+    *)
+      die "unknown shell: $shell  (supported: bash, zsh, fish)"
+      ;;
+  esac
+}
+
 cmd_install_hook() {
   cat <<'HOOK'
 # ── q session hook — add to ~/.zshrc or ~/.bashrc ─────────────────────────────
@@ -512,6 +640,7 @@ main() {
     -h|--help|help) usage ;;
     -v|--version)   echo "q v$VERSION"; exit 0 ;;
     config)         cmd_config ;;
+    completions)    shift; cmd_completions "$@" ;;
     install-hook)   cmd_install_hook ;;
     ignore)         shift; cmd_ignore "$@" ;;
     log)            cmd_log ;;
