@@ -5,7 +5,7 @@
 **A slim LLM CLI for your terminal.**<br>
 Ask questions, debug errors with session context, and redact secrets — all from a single shell script.
 
-[![Version](https://img.shields.io/badge/version-0.8.0-blue?style=flat-square)](https://github.com/lazyville/qsh/releases/latest)
+[![Version](https://img.shields.io/badge/version-0.9.0-blue?style=flat-square)](https://github.com/lazyville/qsh/releases/latest)
 [![Shell](https://img.shields.io/badge/shell-bash-4EAA25?style=flat-square&logo=gnubash&logoColor=white)](#install)
 [![Providers](https://img.shields.io/badge/providers-openai%20%7C%20anthropic%20%7C%20azure%20%7C%20nova-orange?style=flat-square)](#providers)
 
@@ -44,6 +44,8 @@ q-stop                         pause logging (shell alias — preserves TTY for 
 q-start                        resume logging (shell alias)
 q config                       show active config
 q install-hook                 print shell hook to add to your rc file
+q uninstall-hooks              remove q's shell hook from your rc files
+q uninstall                    remove q entirely (binary, config, log, hooks)
 q completions [bash|zsh|fish]  print shell completion script
 q ignore                       list redaction patterns
 q ignore add <PATTERN>         redact a word/var from context (e.g. API_KEY)
@@ -51,6 +53,17 @@ q ignore remove <PATTERN>      remove a pattern
 ```
 
 > **Note:** `q-stop` and `q-start` are shell aliases, not subcommands. They must run in your current shell to take effect — using `q stop` / `q start` won't work.
+
+## Uninstall
+
+```sh
+q uninstall            # interactive — asks for confirmation, then removes everything
+q uninstall -y         # non-interactive (also: --yes, -f, --force)
+q uninstall-hooks      # only strip the shell hook from ~/.zshrc, ~/.bashrc, etc.
+```
+
+`q uninstall` removes the `q` binary itself, `~/.config/q` (config + qignore), the session log
+directory, and the hook block from any rc file it's installed in — then deletes itself.
 
 ## Shell Completions
 

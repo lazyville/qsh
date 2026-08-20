@@ -6,7 +6,7 @@
 set -o pipefail  # catch piped command failures; no -e (we use die() for explicit error handling)
 
 # ─── config ────────────────────────────────────────────────────────────────────
-VERSION="0.8.0"
+VERSION="0.9.0"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/q"
 CONFIG_FILE="$CONFIG_DIR/config.sh"
 IGNORE_FILE="$CONFIG_DIR/qignore"
@@ -103,6 +103,8 @@ ${BOLD}USAGE${RESET}
   q config                    show active config
   q completions [bash|zsh|fish]  print shell completion script
   q install-hook              print shell hook to add to your rc file
+  q uninstall-hooks           remove q's shell hook from your rc files
+  q uninstall                 remove q entirely (binary, config, log, hooks)
   q ignore                    show qignore patterns
   q ignore add <pattern>      add a redaction pattern (e.g. API_KEY, SECRET)
   q ignore remove <pattern>   remove a pattern
@@ -493,6 +495,8 @@ _q() {
     'clear:wipe current session log'
     'config:show active config'
     'install-hook:print shell hook to add to your rc file'
+    'uninstall-hooks:remove q hook from your rc files'
+    'uninstall:remove q entirely (binary, config, log, hooks)'
     'ignore:manage redaction patterns'
     '-h:show help'
     '--help:show help'
@@ -537,7 +541,7 @@ _q_completion() {
   cur="${COMP_WORDS[COMP_CWORD]}"
   prev="${COMP_WORDS[COMP_CWORD-1]}"
 
-  local subcommands="code debug wtf log clear config install-hook ignore completions -h --help -v --version"
+  local subcommands="code debug wtf log clear config install-hook uninstall-hooks uninstall ignore completions -h --help -v --version"
 
   case "$prev" in
     ignore)
@@ -562,7 +566,7 @@ BASH
       cat <<'FISH'
 # ── q fish completions — save to ~/.config/fish/completions/q.fish
 # or run: q completions fish | source
-set -l subcommands code debug wtf log clear config install-hook ignore completions
+set -l subcommands code debug wtf log clear config install-hook uninstall-hooks uninstall ignore completions
 
 complete -c q -f -n "not __fish_seen_subcommand_from $subcommands" \
   -a "code"         -d "Code-only output, no explanation or markdown"
@@ -578,6 +582,10 @@ complete -c q -f -n "not __fish_seen_subcommand_from $subcommands" \
   -a "config"       -d "Show active config"
 complete -c q -f -n "not __fish_seen_subcommand_from $subcommands" \
   -a "install-hook" -d "Print shell hook to add to your rc file"
+complete -c q -f -n "not __fish_seen_subcommand_from $subcommands" \
+  -a "uninstall-hooks" -d "Remove q hook from your rc files"
+complete -c q -f -n "not __fish_seen_subcommand_from $subcommands" \
+  -a "uninstall"    -d "Remove q entirely (binary, config, log, hooks)"
 complete -c q -f -n "not __fish_seen_subcommand_from $subcommands" \
   -a "ignore"       -d "Manage redaction patterns"
 complete -c q -f -n "not __fish_seen_subcommand_from $subcommands" \
@@ -605,7 +613,7 @@ FISH
 
 cmd_install_hook() {
   cat <<'HOOK'
-# ── q session hook — add to ~/.zshrc or ~/.bashrc ─────────────────────────────
+# >>> q session hook >>> (installed by `q install-hook` — remove with `q uninstall-hooks`)
 export Q_SESSION_LOG="$HOME/.q/current.log"
 mkdir -p "$(dirname "$Q_SESSION_LOG")"
 
@@ -631,15 +639,89 @@ fi
 # must be aliases (not a subprocess) so they affect the current shell
 alias q-stop='_q_active=0 && echo "q logging paused"'
 alias q-start='_q_active=1 && echo "q logging resumed"'
-# ──────────────────────────────────────────────────────────────────────────────
+# <<< q session hook <<<
 HOOK
-  printf "\n"
-  info "paste the above into ~/.zshrc (or ~/.bashrc) then restart your shell"
-  printf "\n"
-  printf "  ${BOLD}to pause logging${RESET}  (before running claude/vim): q-stop\n"
-  printf "  ${BOLD}to resume${RESET}                                       q-start\n"
-  printf "\n"
+  info "paste the above into ~/.zshrc (or ~/.bashrc) then restart your shell — or append directly: q install-hook >> ~/.zshrc"
+  {
+    printf "\n"
+    printf "  ${BOLD}to pause logging${RESET}  (before running claude/vim): q-stop\n"
+    printf "  ${BOLD}to resume${RESET}                                       q-start\n"
+    printf "\n"
+  } >&2
   warn "note: use 'q-stop' and 'q-start' (with hyphen) — they must run as shell aliases, not subprocesses"
+  info "to remove later: q uninstall-hooks"
+}
+
+# ─── uninstall ─────────────────────────────────────────────────────────────────
+RC_FILES=("$HOME/.zshrc" "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.profile")
+
+cmd_uninstall_hooks() {
+  local f tmp found=0
+  for f in "${RC_FILES[@]}"; do
+    [[ -f "$f" ]] || continue
+    grep -q '# >>> q session hook >>>' "$f" || continue
+    tmp=$(mktemp)
+    sed '/# >>> q session hook >>>/,/# <<< q session hook <<</d' "$f" > "$tmp" && mv "$tmp" "$f"
+    ok "removed q hook from $f"
+    found=1
+  done
+  [[ "$found" -eq 0 ]] && info "no q hook found in ~/.zshrc, ~/.bashrc, ~/.bash_profile, ~/.profile"
+  return 0
+}
+
+# resolve the absolute path of the running q binary without dereferencing symlinks
+resolve_self() {
+  local src="$0"
+  if [[ "$src" != /* ]]; then
+    if command -v -- "$src" &>/dev/null; then
+      src="$(command -v -- "$src")"
+    else
+      local dir; dir="$(cd "$(dirname "$src")" 2>/dev/null && pwd)"
+      [[ -n "$dir" ]] && src="$dir/$(basename "$src")"
+    fi
+  fi
+  [[ -f "$src" ]] && printf '%s\n' "$src"
+}
+
+cmd_uninstall() {
+  local yes=0 arg
+  for arg in "$@"; do
+    case "$arg" in
+      -y|--yes|-f|--force) yes=1 ;;
+    esac
+  done
+
+  local self; self="$(resolve_self)"
+  local log_dir; log_dir="$(dirname "$SESSION_LOG")"
+
+  printf "${CYAN}── q uninstall ──${RESET}\n"
+  echo "  binary:      ${self:-<not found — remove manually>}"
+  echo "  config dir:  $CONFIG_DIR"
+  echo "  session log: $log_dir"
+  echo "  shell hooks: q session hook block in ~/.zshrc, ~/.bashrc, ~/.bash_profile, ~/.profile"
+  printf "${CYAN}─────────────────${RESET}\n"
+
+  if [[ "$yes" -ne 1 ]]; then
+    local reply=""
+    read -r -p "remove all of the above? [y/N] " reply
+    [[ "$reply" =~ ^[Yy]$ ]] || { info "aborted — nothing removed"; return 0; }
+  fi
+
+  cmd_uninstall_hooks
+
+  [[ -d "$CONFIG_DIR" ]] && { rm -rf "$CONFIG_DIR"; ok "removed $CONFIG_DIR"; }
+  [[ -d "$log_dir" ]] && { rm -rf "$log_dir"; ok "removed $log_dir"; }
+
+  if [[ -n "$self" ]]; then
+    if [[ -w "$(dirname "$self")" ]]; then
+      ok "q uninstalled — goodbye"
+      rm -f -- "$self"
+    else
+      warn "no write permission on $(dirname "$self") — remove manually: rm $self"
+    fi
+  else
+    warn "could not locate the q binary — remove it manually (check: which q)"
+  fi
 }
 
 # ─── main ──────────────────────────────────────────────────────────────────────
@@ -655,6 +737,8 @@ main() {
     config)         cmd_config ;;
     completions)    shift; cmd_completions "$@" ;;
     install-hook)   cmd_install_hook ;;
+    uninstall-hooks) cmd_uninstall_hooks ;;
+    uninstall)      shift; cmd_uninstall "$@" ;;
     ignore)         shift; cmd_ignore "$@" ;;
     log)            cmd_log ;;
     clear)          cmd_clear ;;
